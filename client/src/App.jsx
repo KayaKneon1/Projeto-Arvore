@@ -10,10 +10,12 @@ const initialState = {
   events: [],
 }
 
-function TreeDiagram({ tree }) {
+function TreeDiagram({ tree, searchPath = [] }) {
   const diagram = useMemo(() => {
     if (!tree) return []
     const levels = []
+    let nextLeafPosition = 0
+
     const collect = (node, depth = 0) => {
       if (!node) return
       if (!levels[depth]) levels[depth] = []
@@ -23,26 +25,55 @@ function TreeDiagram({ tree }) {
     }
     collect(tree)
 
-    const maxNodesInLevel = Math.max(...levels.map((level) => level.length))
-    const width = Math.max(720, maxNodesInLevel * 30 + 32)
-    const levelHeight = 62
     const positions = new Map()
-    levels.forEach((level, depth) => {
-      level.forEach((node, index) => {
-        positions.set(node.key, {
-          x: ((index + 1) * width) / (level.length + 1),
-          y: 28 + depth * levelHeight,
-        })
-      })
-    })
+    const assignLeaves = (node, depth = 0) => {
+      if (!node) return
+      assignLeaves(node.left, depth + 1)
+      if (!node.left && !node.right) {
+        positions.set(node.key, { x: nextLeafPosition, y: 28 + depth * 62 })
+        nextLeafPosition += 1
+      }
+      assignLeaves(node.right, depth + 1)
+    }
+
+    const assignInternalNodes = (node, depth = 0) => {
+      if (!node) return
+      assignInternalNodes(node.left, depth + 1)
+      assignInternalNodes(node.right, depth + 1)
+      if (node.left && node.right) {
+        const leftPosition = positions.get(node.left.key).x
+        const rightPosition = positions.get(node.right.key).x
+        positions.set(node.key, { x: (leftPosition + rightPosition) / 2, y: 28 + depth * 62 })
+      } else if (node.left) {
+        positions.set(node.key, { x: positions.get(node.left.key).x + 0.5, y: 28 + depth * 62 })
+      } else if (node.right) {
+        positions.set(node.key, { x: positions.get(node.right.key).x - 0.5, y: 28 + depth * 62 })
+      }
+    }
+
+    assignLeaves(tree)
+    assignInternalNodes(tree)
+
+    const leafCount = nextLeafPosition
+    const horizontalSpacing = 30
+    const width = Math.max(720, leafCount * horizontalSpacing + 32)
+    const levelHeight = 62
     const nodes = []
     const add = (node) => {
       if (!node) return
+      const position = positions.get(node.key)
       nodes.push({
         ...node,
-        ...positions.get(node.key),
-        leftPoint: node.left ? positions.get(node.left.key) : null,
-        rightPoint: node.right ? positions.get(node.right.key) : null,
+        x: 16 + position.x * horizontalSpacing,
+        y: position.y,
+        leftPoint: node.left ? {
+          x: 16 + positions.get(node.left.key).x * horizontalSpacing,
+          y: positions.get(node.left.key).y,
+        } : null,
+        rightPoint: node.right ? {
+          x: 16 + positions.get(node.right.key).x * horizontalSpacing,
+          y: positions.get(node.right.key).y,
+        } : null,
       })
       add(node.left)
       add(node.right)
@@ -55,6 +86,8 @@ function TreeDiagram({ tree }) {
     return <div className="tree-empty">A árvore está vazia. Todos os assentos foram reservados.</div>
   }
 
+  const searchPathKeys = new Set(searchPath)
+
   return (
     <div className="tree-scroll">
       <svg
@@ -64,13 +97,27 @@ function TreeDiagram({ tree }) {
         aria-label="Visualização completa da árvore rubro-negra"
       >
         {diagram.nodes.map((node) => (
-          <g key={`edges-${node.key}`}>
+          <g key={`edges-${node.key}`} className="tree-edges">
             {node.leftPoint && <line x1={node.x} y1={node.y + 10} x2={node.leftPoint.x} y2={node.leftPoint.y - 10} />}
             {node.rightPoint && <line x1={node.x} y1={node.y + 10} x2={node.rightPoint.x} y2={node.rightPoint.y - 10} />}
           </g>
         ))}
         {diagram.nodes.map((node) => (
-          <g key={node.key} className={`tree-node ${node.color.toLowerCase()}`} transform={`translate(${node.x}, ${node.y})`}>
+          <g key={`search-edges-${node.key}`} className="tree-search-edges">
+            {node.leftPoint && searchPathKeys.has(node.key) && searchPathKeys.has(node.left.key) && (
+              <line className="search-path" x1={node.x} y1={node.y + 10} x2={node.leftPoint.x} y2={node.leftPoint.y - 10} />
+            )}
+            {node.rightPoint && searchPathKeys.has(node.key) && searchPathKeys.has(node.right.key) && (
+              <line className="search-path" x1={node.x} y1={node.y + 10} x2={node.rightPoint.x} y2={node.rightPoint.y - 10} />
+            )}
+          </g>
+        ))}
+        {diagram.nodes.map((node) => (
+          <g
+            key={node.key}
+            className={`tree-node ${node.color.toLowerCase()}${searchPathKeys.has(node.key) ? ' search-path' : ''}`}
+            transform={`translate(${node.x}, ${node.y})`}
+          >
             <title>{node.label} — {node.color === 'RED' ? 'vermelho' : 'preto'}</title>
             <circle r="10" />
             <text textAnchor="middle" dominantBaseline="central">{node.label}</text>
@@ -86,8 +133,9 @@ function App() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [search, setSearch] = useState('')
+  const [searchError, setSearchError] = useState('')
   const [suggestions, setSuggestions] = useState(null)
-  const [filter, setFilter] = useState('all')
+  const [highlightedSeatId, setHighlightedSeatId] = useState(null)
 
   const refresh = useCallback(async () => {
     const nextState = await request('/api/state')
@@ -98,12 +146,20 @@ function App() {
     refresh().catch((cause) => setError(cause.message))
   }, [refresh])
 
-  const runOperation = async (operation) => {
+  const clearSearch = () => {
+    setSearch('')
+    setSearchError('')
+    setSuggestions(null)
+    setHighlightedSeatId(null)
+  }
+
+  const runOperation = async (operation, onSuccess) => {
     setBusy(true)
     setError('')
     try {
       const result = await operation()
       setState(result.state || result)
+      onSuccess?.()
     } catch (cause) {
       setError(cause.message)
       await refresh().catch((refreshError) => setError(refreshError.message))
@@ -116,10 +172,12 @@ function App() {
     if (seat.status === 'available') {
       runOperation(
         () => request('/api/reservations', { method: 'POST', body: JSON.stringify({ id: seat.id }) }),
+        clearSearch,
       )
     } else {
       runOperation(
         () => request(`/api/reservations/${seat.id}`, { method: 'DELETE' }),
+        clearSearch,
       )
     }
   }
@@ -127,26 +185,25 @@ function App() {
   const findSuggestions = async (event) => {
     event.preventDefault()
     setError('')
+    setSearchError('')
     setSuggestions(null)
+    setHighlightedSeatId(null)
     const match = search.trim().toUpperCase().match(/^([A-H])(\d{1,2})$/)
     if (!match || Number(match[2]) < 1 || Number(match[2]) > 10) {
-      setError('Digite um assento válido, por exemplo A05 ou H10.')
+      setSearchError('Assento inválido. Digite um código entre A01 e H10.')
       return
     }
     const id = 'ABCDEFGH'.indexOf(match[1]) * 100 + Number(match[2])
     try {
       const result = await request(`/api/suggestions/${id}`)
       setSuggestions({ requested: `${match[1]}${match[2].padStart(2, '0')}`, ...result })
+      setHighlightedSeatId(id)
     } catch (cause) {
       setError(cause.message)
     }
   }
 
-  const visibleSeats = state.seats.filter((seat) => {
-    if (filter === 'available') return seat.status === 'available'
-    if (filter === 'reserved') return seat.status === 'reserved'
-    return true
-  })
+  const visibleSeats = state.seats
 
   const rows = 'ABCDEFGH'.split('').map((row) => ({
     row,
@@ -157,8 +214,6 @@ function App() {
     <main className="app-shell">
       <header className="topbar">
         <a className="brand" href="#" aria-label="Poltrona, início"><span className="brand-mark">P</span> poltrona<span className="brand-period">.</span></a>
-        <div className="topbar-note"><span className="live-dot" /> SESSÃO AO VIVO <span className="topbar-divider">/</span> SALA 01</div>
-        <a className="readme-link" href="https://github.com/KayaKneon1/Estudos-IF" target="_blank" rel="noreferrer">Projeto de EDD ↗</a>
       </header>
 
       {error && <div className="alert" role="alert">{error}<button onClick={() => setError('')} aria-label="Fechar mensagem">×</button></div>}
@@ -177,9 +232,35 @@ function App() {
         <p className="suggest-copy">Busque por uma poltrona. Se estiver ocupada, mostramos os assentos livres mais próximos usando predecessor e sucessor.</p>
         <form className="search-form" onSubmit={findSuggestions}>
           <label className="visually-hidden" htmlFor="seat-search">Código do assento</label>
-          <input id="seat-search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Ex.: D06" maxLength={3} />
+          <div className="search-input-wrap">
+            <input
+              id="seat-search"
+              value={search}
+              onChange={(event) => {
+                setSearch(event.target.value)
+                setSearchError('')
+                setSuggestions(null)
+                setHighlightedSeatId(null)
+              }}
+              placeholder="Ex.: D06"
+              maxLength={3}
+              aria-invalid={Boolean(searchError)}
+              aria-describedby={searchError ? 'seat-search-error' : undefined}
+            />
+            {search && (
+              <button
+                className="clear-search"
+                type="button"
+                onClick={clearSearch}
+                aria-label="Limpar busca e marcação"
+              >
+                ×
+              </button>
+            )}
+          </div>
           <button type="submit">Buscar <span>↗</span></button>
         </form>
+        {searchError && <p className="search-error" id="seat-search-error" role="alert">{searchError}</p>}
         {suggestions && (
           <div className="suggest-result" aria-live="polite">
             <p className={`seat-status ${suggestions.available ? 'is-available' : 'is-reserved'}`}>
@@ -206,7 +287,6 @@ function App() {
         <div className="cinema-panel panel">
           <div className="section-heading">
             <div><span className="section-kicker">01 — MAPA DA SALA</span><h2>Escolha seu assento</h2></div>
-            <span className="room-label">SALA 01 <span>·</span> 80 LUGARES</span>
           </div>
           <div className="screen-wrap"><div className="screen-glow" /><div className="screen">TELA</div></div>
           <div className="seat-map" aria-label="Mapa interativo dos assentos">
@@ -216,11 +296,12 @@ function App() {
                 <div className="seat-group">
                   {seats.slice(0, 5).map((seat) => (
                     <button
-                      className={`seat ${seat.status} ${seat.category}`}
+                      id={`seat-${seat.id}`}
+                      className={`seat ${seat.status}${highlightedSeatId === seat.id ? ' search-result' : ''}`}
                       key={seat.id}
                       disabled={busy}
                       onClick={() => handleSeatClick(seat)}
-                      title={`${seat.code} — ${seat.category === 'vip' ? 'VIP' : 'padrão'} — ${seat.status === 'available' ? 'livre' : 'reservado'}`}
+                      title={`${seat.code} — ${seat.status === 'available' ? 'livre' : 'reservado'}`}
                       aria-label={`${seat.code}, ${seat.status === 'available' ? 'livre' : 'reservado'}`}
                     >{seat.number}</button>
                   ))}
@@ -229,11 +310,12 @@ function App() {
                 <div className="seat-group">
                   {seats.slice(5).map((seat) => (
                     <button
-                      className={`seat ${seat.status} ${seat.category}`}
+                      id={`seat-${seat.id}`}
+                      className={`seat ${seat.status}${highlightedSeatId === seat.id ? ' search-result' : ''}`}
                       key={seat.id}
                       disabled={busy}
                       onClick={() => handleSeatClick(seat)}
-                      title={`${seat.code} — ${seat.category === 'vip' ? 'VIP' : 'padrão'} — ${seat.status === 'available' ? 'livre' : 'reservado'}`}
+                      title={`${seat.code} — ${seat.status === 'available' ? 'livre' : 'reservado'}`}
                       aria-label={`${seat.code}, ${seat.status === 'available' ? 'livre' : 'reservado'}`}
                     >{seat.number}</button>
                   ))}
@@ -245,16 +327,7 @@ function App() {
           <div className="legend">
             <span><i className="legend-seat free" /> Livre</span>
             <span><i className="legend-seat reserved" /> Reservado</span>
-            <span><i className="legend-seat vip" /> VIP</span>
             <span className="legend-hint">Clique para reservar / cancelar</span>
-          </div>
-          <div className="cinema-footer">
-            <div className="filter-tabs" role="group" aria-label="Filtrar assentos">
-              {[['all', 'Todos'], ['available', 'Livres'], ['reserved', 'Reservados']].map(([value, label]) => (
-                <button key={value} className={filter === value ? 'active' : ''} onClick={() => setFilter(value)}>{label}</button>
-              ))}
-            </div>
-            <span>FILEIRAS A—H <i>·</i> {visibleSeats.length} ASSENTOS</span>
           </div>
         </div>
       </section>
@@ -268,12 +341,18 @@ function App() {
           <span>CHAVE <b>ID DO ASSENTO</b></span>
           <span>ALTURA PRETA <b>{state.validation.blackHeight}</b></span>
         </div>
-        <TreeDiagram tree={state.tree} />
-        <div className="tree-legend"><span><i className="node-key red-key" /> Nó vermelho</span><span><i className="node-key black-key" /> Nó preto</span></div>
+        <TreeDiagram
+          tree={state.tree}
+          searchPath={suggestions?.path || []}
+        />
+        <div className="tree-legend">
+          <span><i className="node-key red-key" /> Nó vermelho</span>
+          <span><i className="node-key black-key" /> Nó preto</span>
+          <span><i className="node-key path-key" /> Caminho da busca</span>
+        </div>
         {!state.validation.valid && <p className="validation-error">{state.validation.errors.join(' ')}</p>}
       </section>
 
-      <footer className="footer"><span>POLTRONA<span className="brand-period">.</span> — PROJETO DE ESTRUTURAS DE DADOS</span><span>ÁRVORE RUBRO-NEGRA <i>·</i> REACT + NODE.JS</span></footer>
     </main>
   )
 }

@@ -10,10 +10,10 @@ Arquitetura e Estrutura de Dados:
 	• Manter uma árvore para assentos disponíveis (onde reservar = remover da árvore, e cancelar = inserir novamente na árvore).
 
 2. Funcionalidades da Aplicação:
-	• Mapa Visual da Sala: Grid interativo representando as fileiras e colunas do cinema, diferenciando visualmente assentos livres, ocupados, selecionados e VIP.
+	• Mapa Visual da Sala: Grid interativo representando as fileiras e colunas do cinema, diferenciando visualmente assentos livres e reservados.
 	• Reserva e Cancelamento: Ao clicar em um assento livre, removê-lo da Árvore Rubro-Negra de disponíveis. Permitir cancelar reservas para reinserir o assento na árvore.
 	• Sugestão Inteligente (Sucessor/Predecessor): Caso o usuário tente selecionar um assento já ocupado ou busque o melhor lugar disponível próximo a uma posição, usar a busca de predecessor/sucessor na árvore em \(O(\log n)\).
-	• Visualizador da Árvore em Tempo Real (Diferencial Didático): Exibir na tela a estrutura da Árvore Rubro-Negra sendo atualizada dinamicamente (mostrando os nós vermelhos e pretos, altura preta e um log das rotações/recolorações executadas a cada reserva ou cancelamento).
+	• Visualizador da Árvore em Tempo Real (Diferencial Didático): Exibir a estrutura da Árvore Rubro-Negra, com nós vermelhos e pretos, altura preta e caminho percorrido pela busca.
     
 Requisitos Técnicos:
 • Stack: HTML5, CSS3 e JavaScript (ES6+).
@@ -50,10 +50,12 @@ Requer Node.js 20.19+ ou 22.12+.
 
 ### Funcionalidades
 
-- Mapa de 80 assentos em oito fileiras; as fileiras A e B são VIP.
+- Mapa de 80 assentos em oito fileiras.
 - Clique em um assento livre para reservá-lo ou em um reservado para cancelar a reserva.
+- Reservas ficam salvas em `server/data/reservations.sqlite` e permanecem após reiniciar a API.
 - Layout da busca no topo, mapa de assentos logo abaixo e visualização completa da árvore em seguida.
 - Visualização da árvore disponível, cores dos nós, altura preta e validação das propriedades após cada operação.
+- Destaque do caminho percorrido pela busca na árvore.
 - Busca por código de assento (`A05` a `H10`) para verificar se está livre ou reservado e consultar assentos próximos.
 - API JSON em `/api/state`, `/api/reservations` e `/api/suggestions/:id`.
 

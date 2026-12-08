@@ -1,8 +1,11 @@
 import express from 'express'
+import { fileURLToPath } from 'node:url'
 import { CinemaManager } from './CinemaManager.js'
+import { openDatabase } from './database.js'
 
 const app = express()
-const cinema = new CinemaManager()
+const database = openDatabase(fileURLToPath(new URL('./data/reservations.sqlite', import.meta.url)))
+const cinema = new CinemaManager({ database })
 const port = Number(process.env.PORT) || 3001
 
 app.use(express.json())

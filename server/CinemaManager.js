@@ -1,13 +1,20 @@
 import { RedBlackTree } from './RedBlackTree.js'
+import { openDatabase } from './database.js'
 
 const ROWS = 'ABCDEFGH'
 const SEATS_PER_ROW = 10
 
 export class CinemaManager {
-  constructor() {
+  constructor({ database = openDatabase(':memory:') } = {}) {
+    this.database = database
     this.available = new RedBlackTree()
     this.reserved = new Map()
     this.seats = []
+
+    const reservations = new Map(
+      this.database.prepare('SELECT seat_id, customer, reserved_at FROM reservations').all()
+        .map((reservation) => [reservation.seat_id, reservation]),
+    )
 
     ROWS.split('').forEach((row, rowIndex) => {
       for (let number = 1; number <= SEATS_PER_ROW; number += 1) {
@@ -16,12 +23,24 @@ export class CinemaManager {
           code: `${row}${String(number).padStart(2, '0')}`,
           row,
           number,
-          category: rowIndex < 2 ? 'vip' : 'standard',
         }
         this.seats.push(seat)
-        this.available.insert(seat.id, seat)
+        const reservation = reservations.get(seat.id)
+        if (reservation) {
+          this.reserved.set(seat.id, {
+            ...seat,
+            customer: reservation.customer,
+            reservedAt: reservation.reserved_at,
+          })
+          reservations.delete(seat.id)
+        } else {
+          this.available.insert(seat.id, seat)
+        }
       }
     })
+    if (reservations.size > 0) {
+      throw new Error(`O banco contém IDs de assento inválidos: ${[...reservations.keys()].join(', ')}.`)
+    }
     this.available.events = []
   }
 
@@ -46,8 +65,13 @@ export class CinemaManager {
       error.status = 409
       throw error
     }
+    const customerName = typeof customer === 'string' && customer.trim() ? customer.trim() : 'Cliente'
+    const reservedAt = new Date().toISOString()
+    this.database
+      .prepare('INSERT INTO reservations (seat_id, customer, reserved_at) VALUES (?, ?, ?)')
+      .run(id, customerName, reservedAt)
     this.available.remove(id)
-    this.reserved.set(id, { ...seat, customer, reservedAt: new Date().toISOString() })
+    this.reserved.set(id, { ...seat, customer: customerName, reservedAt })
     this.assertTreeIsValid()
     return { seat, state: this.getState() }
   }
@@ -59,6 +83,8 @@ export class CinemaManager {
       error.status = 404
       throw error
     }
+    const result = this.database.prepare('DELETE FROM reservations WHERE seat_id = ?').run(id)
+    if (result.changes !== 1) throw new Error(`Não foi possível remover do banco a reserva do assento ${id}.`)
     this.reserved.delete(id)
     this.available.insert(id, reservation)
     this.assertTreeIsValid()
@@ -74,6 +100,7 @@ export class CinemaManager {
     }
     return {
       available: Boolean(this.available.find(id)),
+      path: this.available.searchPath(id),
       ...this.available.predecessorSuccessor(id),
     }
   }

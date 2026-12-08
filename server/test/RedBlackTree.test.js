@@ -33,4 +33,5 @@ test('rejeita chaves duplicadas e encontra predecessor e sucessor', () => {
   assert.equal(tree.predecessorSuccessor(22).successor.code, '25')
   assert.equal(tree.predecessorSuccessor(1).predecessor, null)
   assert.equal(tree.predecessorSuccessor(40).successor, null)
+  assert.deepEqual(tree.searchPath(22), [20, 30, 25])
 })

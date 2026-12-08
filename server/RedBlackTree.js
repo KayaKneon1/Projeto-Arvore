@@ -117,6 +117,17 @@ export class RedBlackTree {
     }
   }
 
+  searchPath(key) {
+    const path = []
+    let node = this.root
+    while (node !== this.nil) {
+      path.push(node.key)
+      if (key === node.key) break
+      node = key < node.key ? node.left : node.right
+    }
+    return path
+  }
+
   validate() {
     if (this.root === this.nil) {
       return { valid: true, blackHeight: 1, count: 0, errors: [] }
