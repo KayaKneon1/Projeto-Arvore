@@ -46,7 +46,7 @@ h1 span { color: var(--green); }
 .workspace { display: grid; grid-template-columns: minmax(0, 1fr); gap: 17px; align-items: stretch; }
 .panel { background: white; border: 1px solid var(--line); border-radius: 9px; }
 .cinema-panel, .tree-panel, .suggest-panel { padding: 24px; cursor: default;}
-.search-panel { margin-bottom: 0; }
+.search-panel { margin-bottom: 0; margin-top: 30px; }
 .section-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .section-heading h2, .activity-title h2 { font: 700 17px Manrope, sans-serif; letter-spacing: -.5px; margin-top: 6px; }
 .tree-meta, .cinema-footer > span, .tree-legend, .integrity { font: 9px var(--mono); letter-spacing: .04em; color: #8a9188; }
@@ -59,9 +59,9 @@ h1 span { color: var(--green); }
 .seat-group { display: flex; gap: 6px; }
 .row-label { width: 10px; text-align: center; color: #a0a69e; font: 9px var(--mono); }
 .seat { width: 31px; height: 29px; padding: 0; border: 1px solid #dfe6dc; border-radius: 7px 7px 5px 5px; background: #f2f6f0; color: #4b7458; font: 9px var(--mono); transition: transform .15s, background .15s, border-color .15s; }
-.seat.available:hover:not(:disabled) { transform: translateY(-2px); border-color: #427957; background: #dceade; }
-.seat.reserved { cursor: pointer; border-color: #e9c6c2; background: #f8e9e7; color: #c27067; }
-.seat.reserved:hover:not(:disabled) { background: #f1d8d5; border-color: #d49189; }
+.seat.available:hover:not(:disabled) { transform: translateY(-2px); border-color: #427957; background: #92faa2; }
+.seat.reserved { cursor: pointer; border-color: #e9c6c2; background: #ffcbc4; color: #963e35; }
+.seat.reserved:hover:not(:disabled) { background: #ff9e93; border-color: #a76962; }
 .seat.search-result {
   position: relative;
   z-index: 2;
@@ -90,7 +90,7 @@ h1 span { color: var(--green); }
 .legend { display: flex; flex-wrap: wrap; align-items: center; gap: 17px; margin: 26px auto 0; width: fit-content; color: #777f76; font-size: 10px; }
 .legend > span { display: flex; align-items: center; gap: 6px; }
 .legend-seat { display: inline-block; width: 10px; height: 10px; border: 1px solid #dfe6dc; border-radius: 3px; background: #f2f6f0; }
-.legend-seat.reserved { border-color: #e9c6c2; background: #f8e9e7; }
+.legend-seat.reserved { border-color: #e9c6c2; background: #ffcbc4; }
 .legend-hint { color: #a0a69e; }
 .side-column { display: flex; flex-direction: column; gap: 17px; min-width: 0; }
 .tree-panel { min-width: 0; margin: 17px 0px 15px 0px; cursor: default; }

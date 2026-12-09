@@ -1,7 +1,7 @@
 import express from 'express'
 import { fileURLToPath } from 'node:url'
 import { CinemaManager } from './CinemaManager.js'
-import { openDatabase } from './database.js'
+import { openDatabase } from './banco.js'
 
 const app = express()
 const database = openDatabase(fileURLToPath(new URL('./data/reservations.sqlite', import.meta.url)))

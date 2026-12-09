@@ -4,6 +4,18 @@ import { RedBlackTree } from '../RedBlackTree.js'
 
 const value = (key) => ({ code: String(key) })
 
+test('usa atributos em português sem alterar o formato do snapshot', () => {
+  const tree = new RedBlackTree()
+  tree.insert(10, value(10))
+
+  assert.equal(tree.raiz.chave, 10)
+  assert.equal(tree.raiz.valor.code, '10')
+  assert.equal(tree.raiz.cor, 'BLACK')
+  assert.equal(tree.raiz.pai, tree.nil)
+  assert.equal(tree.validate().alturaPreto, 2)
+  assert.deepEqual(Object.keys(tree.snapshot()), ['key', 'label', 'color', 'left', 'right'])
+})
+
 test('mantém as propriedades da árvore após inserções, remoções e recolorações', () => {
   const tree = new RedBlackTree()
   const keys = [41, 12, 63, 5, 28, 54, 72, 18, 33, 49, 59, 68, 80]

@@ -2,13 +2,13 @@ const RED = 'RED'
 const BLACK = 'BLACK'
 
 class Node {
-  constructor(key, value, color = RED) {
-    this.key = key
-    this.value = value
-    this.color = color
+  constructor(chave, valor, cor = RED) {
+    this.chave = chave
+    this.valor = valor
+    this.cor = cor
     this.left = null
     this.right = null
-    this.parent = null
+    this.pai = null
   }
 }
 
@@ -17,322 +17,345 @@ export class RedBlackTree {
     this.nil = new Node(null, null, BLACK)
     this.nil.left = this.nil
     this.nil.right = this.nil
-    this.root = this.nil
+    this.raiz = this.nil
     this.size = 0
     this.events = []
   }
 
-  find(key) {
-    let node = this.root
-    while (node !== this.nil && node.key !== key) {
-      node = key < node.key ? node.left : node.right
+// MÉTODOS BÁSICOS 1
+  // Procura uma chave percorrendo a árvore e retorna seu valor ou null; é usado pelo gerenciador para consultar assentos disponíveis.
+  find(chave) {
+    let no = this.raiz
+    while (no !== this.nil && no.chave !== chave) {
+      no = chave < no.chave ? no.left : no.right
     }
-    return node === this.nil ? null : node.value
+    return no === this.nil ? null : no.valor
   }
 
-  insert(key, value) {
+  // Insere a chave na posição ordenada e reequilibra a árvore; é chamado ao carregar ou liberar assentos disponíveis.
+  insert(chave, valor) {
     this.events = []
-    let parent = this.nil
-    let current = this.root
-    while (current !== this.nil) {
-      parent = current
-      if (key === current.key) return false
-      current = key < current.key ? current.left : current.right
+    let pai = this.nil
+    let atual = this.raiz
+    while (atual !== this.nil) {
+      pai = atual
+      if (chave === atual.chave) return false
+      atual = chave < atual.chave ? atual.left : atual.right
     }
 
-    const node = new Node(key, value)
-    node.left = this.nil
-    node.right = this.nil
-    node.parent = parent
-    if (parent === this.nil) this.root = node
-    else if (key < parent.key) parent.left = node
-    else parent.right = node
+    const no = new Node(chave, valor)
+    no.left = this.nil
+    no.right = this.nil
+    no.pai = pai
+    if (pai === this.nil) this.raiz = no
+    else if (chave < pai.chave) pai.left = no
+    else pai.right = no
 
     this.size += 1
-    this.events.push(`Inserido ${key} (vermelho).`)
-    this.fixInsert(node)
+    this.events.push(`Inserido ${chave} (vermelho).`)
+    this.fixInsert(no)
     return true
   }
 
-  remove(key) {
+  // Remove a chave, reorganiza os nós e corrige o balanceamento; é chamado pelo gerenciador ao reservar um assento.
+  remove(chave) {
     this.events = []
-    const target = this.findNode(key)
-    if (target === this.nil) return false
+    const alvo = this.findNo(chave)
+    if (alvo === this.nil) return false
 
-    let moved = target
-    let originalColor = moved.color
-    let fixNode
+    let moveu = alvo
+    let corOriginal = moveu.cor
+    let fixNo
 
-    if (target.left === this.nil) {
-      fixNode = target.right
-      this.transplant(target, target.right)
-    } else if (target.right === this.nil) {
-      fixNode = target.left
-      this.transplant(target, target.left)
+    if (alvo.left === this.nil) {
+      fixNo = alvo.right
+      this.transplant(alvo, alvo.right)
+    } else if (alvo.right === this.nil) {
+      fixNo = alvo.left
+      this.transplant(alvo, alvo.left)
     } else {
-      moved = this.minimum(target.right)
-      originalColor = moved.color
-      fixNode = moved.right
-      if (moved.parent === target) {
-        fixNode.parent = moved
+      moveu = this.minimum(alvo.right)
+      corOriginal = moveu.cor
+      fixNo = moveu.right
+      if (moveu.pai === alvo) {
+        fixNo.pai = moveu
       } else {
-        this.transplant(moved, moved.right)
-        moved.right = target.right
-        moved.right.parent = moved
+        this.transplant(moveu, moveu.right)
+        moveu.right = alvo.right
+        moveu.right.pai = moveu
       }
-      this.transplant(target, moved)
-      moved.left = target.left
-      moved.left.parent = moved
-      moved.color = target.color
+      this.transplant(alvo, moveu)
+      moveu.left = alvo.left
+      moveu.left.pai = moveu
+      moveu.cor = alvo.cor
     }
 
     this.size -= 1
-    this.events.push(`Removido ${key}.`)
-    if (originalColor === BLACK) this.fixDelete(fixNode)
+    this.events.push(`Removido ${chave}.`)
+    if (corOriginal === BLACK) this.fixDelete(fixNo)
     return true
   }
 
-  predecessorSuccessor(key) {
+  // Restaura as regras rubro-negras após inserir, combinando recolorações e rotações; é chamada por insert.
+  fixInsert(no) {
+    while (no.pai.cor === RED) {
+      if (no.pai === no.pai.pai.left) {
+        let uncle = no.pai.pai.right
+        if (uncle.cor === RED) {
+          this.recolor(no.pai, BLACK)
+          this.recolor(uncle, BLACK)
+          this.recolor(no.pai.pai, RED)
+          no = no.pai.pai
+        } else {
+          if (no === no.pai.right) {
+            no = no.pai
+            this.rotateLeft(no)
+          }
+          this.recolor(no.pai, BLACK)
+          this.recolor(no.pai.pai, RED)
+          this.rotateRight(no.pai.pai)
+        }
+      } else {
+        let uncle = no.pai.pai.left
+        if (uncle.cor === RED) {
+          this.recolor(no.pai, BLACK)
+          this.recolor(uncle, BLACK)
+          this.recolor(no.pai.pai, RED)
+          no = no.pai.pai
+        } else {
+          if (no === no.pai.left) {
+            no = no.pai
+            this.rotateRight(no)
+          }
+          this.recolor(no.pai, BLACK)
+          this.recolor(no.pai.pai, RED)
+          this.rotateLeft(no.pai.pai)
+        }
+      }
+    }
+    this.recolor(this.raiz, BLACK)
+  }
+
+  // Restaura as regras rubro-negras após remover, tratando os casos de cor e irmãos com recolorações e rotações; é chamada por remove.
+  fixDelete(no) {
+    while (no !== this.raiz && no.cor === BLACK) {
+      if (no === no.pai.left) {
+        let filho = no.pai.right
+        if (filho.cor === RED) {
+          this.recolor(filho, BLACK)
+          this.recolor(no.pai, RED)
+          this.rotateLeft(no.pai)
+          filho = no.pai.right
+        }
+        if (filho.left.cor === BLACK && filho.right.cor === BLACK) {
+          this.recolor(filho, RED)
+          no = no.pai
+        } else {
+          if (filho.right.cor === BLACK) {
+            this.recolor(filho.left, BLACK)
+            this.recolor(filho, RED)
+            this.rotateRight(filho)
+            filho = no.pai.right
+          }
+          this.recolor(filho, no.pai.cor)
+          this.recolor(no.pai, BLACK)
+          this.recolor(filho.right, BLACK)
+          this.rotateLeft(no.pai)
+          no = this.raiz
+        }
+      } else {
+        let filho = no.pai.left
+        if (filho.cor === RED) {
+          this.recolor(filho, BLACK)
+          this.recolor(no.pai, RED)
+          this.rotateRight(no.pai)
+          filho = no.pai.left
+        }
+        if (filho.right.cor === BLACK && filho.left.cor === BLACK) {
+          this.recolor(filho, RED)
+          no = no.pai
+        } else {
+          if (filho.left.cor === BLACK) {
+            this.recolor(filho.right, BLACK)
+            this.recolor(filho, RED)
+            this.rotateLeft(filho)
+            filho = no.pai.left
+          }
+          this.recolor(filho, no.pai.cor)
+          this.recolor(no.pai, BLACK)
+          this.recolor(filho.left, BLACK)
+          this.rotateRight(no.pai)
+          no = this.raiz
+        }
+      }
+    }
+    this.recolor(no, BLACK)
+  }
+
+  // Verifica ordenação, vínculos e regras de cores calculando alturas pretas; é usado pelo gerenciador ao validar o estado.
+  validate() {
+    if (this.raiz === this.nil) {
+      return { valid: true, alturaPreto: 1, count: 0, errors: [] }
+    }
+
+    const errors = []
+    if (this.raiz.cor !== BLACK) errors.push('A raiz deve ser preta.')
+    if (this.raiz.pai !== this.nil) errors.push('A raiz deve apontar para NIL como pai.')
+    const seen = new Set()
+
+    const inspect = (no, min, max) => {
+      if (no === this.nil) return { alturaPreto: 1, count: 0 }
+      if (seen.has(no)) {
+        errors.push(`Ciclo detectado no nó ${no.chave}.`)
+        return { alturaPreto: 0, count: 0 }
+      }
+      seen.add(no)
+
+      if (min !== null && no.chave <= min) errors.push(`Ordem BST inválida no nó ${no.chave}.`)
+      if (max !== null && no.chave >= max) errors.push(`Ordem BST inválida no nó ${no.chave}.`)
+      if (no.left !== this.nil && no.left.pai !== no) errors.push(`Pai incorreto à esquerda do nó ${no.chave}.`)
+      if (no.right !== this.nil && no.right.pai !== no) errors.push(`Pai incorreto à direita do nó ${no.chave}.`)
+      if (no.cor === RED && (no.left.cor === RED || no.right.cor === RED)) {
+        errors.push(`O nó vermelho ${no.chave} tem um filho vermelho.`)
+      }
+
+      const left = inspect(no.left, min, no.chave)
+      const right = inspect(no.right, no.chave, max)
+      if (left.alturaPreto !== right.alturaPreto) {
+        errors.push(`Altura preta divergente no nó ${no.chave}.`)
+      }
+      return {
+        alturaPreto: left.alturaPreto + (no.cor === BLACK ? 1 : 0),
+        count: left.count + right.count + 1,
+      }
+    }
+
+    const result = inspect(this.raiz, null, null)
+    if (result.count !== this.size) errors.push('A quantidade de nós não corresponde ao tamanho da árvore.')
+    return { valid: errors.length === 0, alturaPreto: result.alturaPreto, count: result.count, errors }
+  }
+
+
+
+// MÉTODOS BÁSICOS 2
+  // Localiza e retorna o nó da chave, ou NIL se não existir; é usado internamente por remove.
+  findNo(chave) {
+    let no = this.raiz
+    while (no !== this.nil && no.chave !== chave) {
+      no = chave < no.chave ? no.left : no.right
+    }
+    return no
+  }
+  
+  // Substitui um nó por outro atualizando o vínculo com o pai; é usado ao reorganizar a árvore durante remove.
+  transplant(from, to) {
+    if (from.pai === this.nil) this.raiz = to
+    else if (from === from.pai.left) from.pai.left = to
+    else from.pai.right = to
+    to.pai = from.pai
+  }
+
+  // Reorganiza localmente os vínculos à esquerda; é usada pelos ajustes após inserções e remoções.
+  rotateLeft(no) {
+    const pivot = no.right
+    no.right = pivot.left
+    if (pivot.left !== this.nil) pivot.left.pai = no
+    pivot.pai = no.pai
+    if (no.pai === this.nil) this.raiz = pivot
+    else if (no === no.pai.left) no.pai.left = pivot
+    else no.pai.right = pivot
+    pivot.left = no
+    no.pai = pivot
+    this.events.push(`Rotação à esquerda em ${no.chave}.`)
+  }
+
+  // Reorganiza localmente os vínculos à direita; é usada pelos ajustes após inserções e remoções.
+  rotateRight(no) {
+    const pivot = no.left
+    no.left = pivot.right
+    if (pivot.right !== this.nil) pivot.right.pai = no
+    pivot.pai = no.pai
+    if (no.pai === this.nil) this.raiz = pivot
+    else if (no === no.pai.right) no.pai.right = pivot
+    else no.pai.left = pivot
+    pivot.right = no
+    no.pai = pivot
+    this.events.push(`Rotação à direita em ${no.chave}.`)
+  }
+
+  // Altera a cor do nó e registra o evento; é usada pelas correções de inserção e remoção.
+  recolor(no, cor) {
+    if (no !== this.nil && no.cor !== cor) {
+      this.events.push(`Recoloração do nó ${no.chave}: ${cor === RED ? 'vermelho' : 'preto'}.`)
+      no.cor = cor
+    }
+  }
+
+
+
+// MÉTODOS VISUAIS
+  // Encontra os valores imediatamente anterior e posterior à chave; é usado pelo gerenciador para sugerir assentos próximos.
+  predecessorSuccessor(chave) {
     let predecessor = null
     let successor = null
-    let current = this.root
+    let atual = this.raiz
 
-    while (current !== this.nil) {
-      if (current.key < key) {
-        predecessor = current
-        current = current.right
-      } else if (current.key > key) {
-        successor = current
-        current = current.left
+    while (atual !== this.nil) {
+      if (atual.chave < chave) {
+        predecessor = atual
+        atual = atual.right
+      } else if (atual.chave > chave) {
+        successor = atual
+        atual = atual.left
       } else {
-        if (current.left !== this.nil) predecessor = this.maximum(current.left)
-        if (current.right !== this.nil) successor = this.minimum(current.right)
+        if (atual.left !== this.nil) predecessor = this.maximum(atual.left)
+        if (atual.right !== this.nil) successor = this.minimum(atual.right)
         break
       }
     }
 
     return {
-      predecessor: predecessor ? predecessor.value : null,
-      successor: successor ? successor.value : null,
+      predecessor: predecessor ? predecessor.valor : null,
+      successor: successor ? successor.valor : null,
     }
   }
 
-  searchPath(key) {
+  // Desce pelos filhos esquerdos até o menor nó; é usado na remoção e na busca do sucessor.
+  minimum(no) {
+    while (no.left !== this.nil) no = no.left
+    return no
+  }
+
+  // Desce pelos filhos direitos até o maior nó; é usado na busca do predecessor.
+  maximum(no) {
+    while (no.right !== this.nil) no = no.right
+    return no
+  }
+
+  // Percorre a árvore pela chave e registra os nós visitados; é usado pelo gerenciador para exibir o caminho da busca.
+  searchPath(chave) {
     const path = []
-    let node = this.root
-    while (node !== this.nil) {
-      path.push(node.key)
-      if (key === node.key) break
-      node = key < node.key ? node.left : node.right
+    let no = this.raiz
+    while (no !== this.nil) {
+      path.push(no.chave)
+      if (chave === no.chave) break
+      no = chave < no.chave ? no.left : no.right
     }
     return path
   }
 
-  validate() {
-    if (this.root === this.nil) {
-      return { valid: true, blackHeight: 1, count: 0, errors: [] }
-    }
-
-    const errors = []
-    if (this.root.color !== BLACK) errors.push('A raiz deve ser preta.')
-    if (this.root.parent !== this.nil) errors.push('A raiz deve apontar para NIL como pai.')
-    const seen = new Set()
-
-    const inspect = (node, min, max) => {
-      if (node === this.nil) return { blackHeight: 1, count: 0 }
-      if (seen.has(node)) {
-        errors.push(`Ciclo detectado no nó ${node.key}.`)
-        return { blackHeight: 0, count: 0 }
-      }
-      seen.add(node)
-
-      if (min !== null && node.key <= min) errors.push(`Ordem BST inválida no nó ${node.key}.`)
-      if (max !== null && node.key >= max) errors.push(`Ordem BST inválida no nó ${node.key}.`)
-      if (node.left !== this.nil && node.left.parent !== node) errors.push(`Pai incorreto à esquerda do nó ${node.key}.`)
-      if (node.right !== this.nil && node.right.parent !== node) errors.push(`Pai incorreto à direita do nó ${node.key}.`)
-      if (node.color === RED && (node.left.color === RED || node.right.color === RED)) {
-        errors.push(`O nó vermelho ${node.key} tem um filho vermelho.`)
-      }
-
-      const left = inspect(node.left, min, node.key)
-      const right = inspect(node.right, node.key, max)
-      if (left.blackHeight !== right.blackHeight) {
-        errors.push(`Altura preta divergente no nó ${node.key}.`)
-      }
-      return {
-        blackHeight: left.blackHeight + (node.color === BLACK ? 1 : 0),
-        count: left.count + right.count + 1,
-      }
-    }
-
-    const result = inspect(this.root, null, null)
-    if (result.count !== this.size) errors.push('A quantidade de nós não corresponde ao tamanho da árvore.')
-    return { valid: errors.length === 0, blackHeight: result.blackHeight, count: result.count, errors }
-  }
-
+  // Converte os nós em uma estrutura serializável para a interface; é chamado ao montar o estado entregue pelo gerenciador.
   snapshot() {
-    const serialize = (node) => {
-      if (node === this.nil) return null
+    const serialize = (no) => {
+      if (no === this.nil) return null
       return {
-        key: node.key,
-        label: node.value.code,
-        color: node.color,
-        left: serialize(node.left),
-        right: serialize(node.right),
+        key: no.chave,
+        label: no.valor.code,
+        color: no.cor,
+        left: serialize(no.left),
+        right: serialize(no.right),
       }
     }
-    return serialize(this.root)
-  }
-
-  findNode(key) {
-    let node = this.root
-    while (node !== this.nil && node.key !== key) {
-      node = key < node.key ? node.left : node.right
-    }
-    return node
-  }
-
-  minimum(node) {
-    while (node.left !== this.nil) node = node.left
-    return node
-  }
-
-  maximum(node) {
-    while (node.right !== this.nil) node = node.right
-    return node
-  }
-
-  transplant(from, to) {
-    if (from.parent === this.nil) this.root = to
-    else if (from === from.parent.left) from.parent.left = to
-    else from.parent.right = to
-    to.parent = from.parent
-  }
-
-  rotateLeft(node) {
-    const pivot = node.right
-    node.right = pivot.left
-    if (pivot.left !== this.nil) pivot.left.parent = node
-    pivot.parent = node.parent
-    if (node.parent === this.nil) this.root = pivot
-    else if (node === node.parent.left) node.parent.left = pivot
-    else node.parent.right = pivot
-    pivot.left = node
-    node.parent = pivot
-    this.events.push(`Rotação à esquerda em ${node.key}.`)
-  }
-
-  rotateRight(node) {
-    const pivot = node.left
-    node.left = pivot.right
-    if (pivot.right !== this.nil) pivot.right.parent = node
-    pivot.parent = node.parent
-    if (node.parent === this.nil) this.root = pivot
-    else if (node === node.parent.right) node.parent.right = pivot
-    else node.parent.left = pivot
-    pivot.right = node
-    node.parent = pivot
-    this.events.push(`Rotação à direita em ${node.key}.`)
-  }
-
-  recolor(node, color) {
-    if (node !== this.nil && node.color !== color) {
-      this.events.push(`Recoloração do nó ${node.key}: ${color === RED ? 'vermelho' : 'preto'}.`)
-      node.color = color
-    }
-  }
-
-  fixInsert(node) {
-    while (node.parent.color === RED) {
-      if (node.parent === node.parent.parent.left) {
-        let uncle = node.parent.parent.right
-        if (uncle.color === RED) {
-          this.recolor(node.parent, BLACK)
-          this.recolor(uncle, BLACK)
-          this.recolor(node.parent.parent, RED)
-          node = node.parent.parent
-        } else {
-          if (node === node.parent.right) {
-            node = node.parent
-            this.rotateLeft(node)
-          }
-          this.recolor(node.parent, BLACK)
-          this.recolor(node.parent.parent, RED)
-          this.rotateRight(node.parent.parent)
-        }
-      } else {
-        let uncle = node.parent.parent.left
-        if (uncle.color === RED) {
-          this.recolor(node.parent, BLACK)
-          this.recolor(uncle, BLACK)
-          this.recolor(node.parent.parent, RED)
-          node = node.parent.parent
-        } else {
-          if (node === node.parent.left) {
-            node = node.parent
-            this.rotateRight(node)
-          }
-          this.recolor(node.parent, BLACK)
-          this.recolor(node.parent.parent, RED)
-          this.rotateLeft(node.parent.parent)
-        }
-      }
-    }
-    this.recolor(this.root, BLACK)
-  }
-
-  fixDelete(node) {
-    while (node !== this.root && node.color === BLACK) {
-      if (node === node.parent.left) {
-        let sibling = node.parent.right
-        if (sibling.color === RED) {
-          this.recolor(sibling, BLACK)
-          this.recolor(node.parent, RED)
-          this.rotateLeft(node.parent)
-          sibling = node.parent.right
-        }
-        if (sibling.left.color === BLACK && sibling.right.color === BLACK) {
-          this.recolor(sibling, RED)
-          node = node.parent
-        } else {
-          if (sibling.right.color === BLACK) {
-            this.recolor(sibling.left, BLACK)
-            this.recolor(sibling, RED)
-            this.rotateRight(sibling)
-            sibling = node.parent.right
-          }
-          this.recolor(sibling, node.parent.color)
-          this.recolor(node.parent, BLACK)
-          this.recolor(sibling.right, BLACK)
-          this.rotateLeft(node.parent)
-          node = this.root
-        }
-      } else {
-        let sibling = node.parent.left
-        if (sibling.color === RED) {
-          this.recolor(sibling, BLACK)
-          this.recolor(node.parent, RED)
-          this.rotateRight(node.parent)
-          sibling = node.parent.left
-        }
-        if (sibling.right.color === BLACK && sibling.left.color === BLACK) {
-          this.recolor(sibling, RED)
-          node = node.parent
-        } else {
-          if (sibling.left.color === BLACK) {
-            this.recolor(sibling.right, BLACK)
-            this.recolor(sibling, RED)
-            this.rotateLeft(sibling)
-            sibling = node.parent.left
-          }
-          this.recolor(sibling, node.parent.color)
-          this.recolor(node.parent, BLACK)
-          this.recolor(sibling.left, BLACK)
-          this.rotateRight(node.parent)
-          node = this.root
-        }
-      }
-    }
-    this.recolor(node, BLACK)
+    return serialize(this.raiz)
   }
 }

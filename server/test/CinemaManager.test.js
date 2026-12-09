@@ -4,7 +4,7 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { CinemaManager } from '../CinemaManager.js'
-import { openDatabase } from '../database.js'
+import { openDatabase } from '../banco.js'
 
 test('reserva e libera assentos sem quebrar a árvore disponível', () => {
   const cinema = new CinemaManager()

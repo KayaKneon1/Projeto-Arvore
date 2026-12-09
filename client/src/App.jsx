@@ -6,7 +6,7 @@ const initialState = {
   tree: null,
   availableCount: 0,
   reservedCount: 0,
-  validation: { valid: true, blackHeight: 1, errors: [] },
+  validation: { valid: true, alturaPreto: 1, errors: [] },
   events: [],
 }
 
@@ -212,24 +212,14 @@ function App() {
 
   return (
     <main className="app-shell">
-      <header className="topbar">
-        <a className="brand" href="#" aria-label="Poltrona, início"><span className="brand-mark">P</span> poltrona<span className="brand-period">.</span></a>
-      </header>
 
       {error && <div className="alert" role="alert">{error}<button onClick={() => setError('')} aria-label="Fechar mensagem">×</button></div>}
 
-      <section className="intro">
-        <div className="eyebrow"><span>ESTRUTURA DE DADOS</span><i /> ÁRVORE RUBRO-NEGRA</div>
-        <h1>Seu lugar,<br /><span>em equilíbrio.</span></h1>
-        <p>Escolha uma poltrona e veja a árvore rubro-negra<br className="desktop-break" /> reorganizar-se em tempo real.</p>
-      </section>
-
       <section className="suggest-panel search-panel panel">
         <div className="section-heading">
-          <div><span className="section-kicker">ENCONTRE SEU LUGAR</span><h2>Busca inteligente</h2></div>
-          <span className="search-icon">⌕</span>
+          <div><h2>Busque por uma poltrona</h2></div>
         </div>
-        <p className="suggest-copy">Busque por uma poltrona. Se estiver ocupada, mostramos os assentos livres mais próximos usando predecessor e sucessor.</p>
+        <p className="suggest-copy">Se estiver ocupada ou não, mostraremos os assentos livres mais próximos.</p>
         <form className="search-form" onSubmit={findSuggestions}>
           <label className="visually-hidden" htmlFor="seat-search">Código do assento</label>
           <div className="search-input-wrap">
@@ -258,7 +248,7 @@ function App() {
               </button>
             )}
           </div>
-          <button type="submit">Buscar <span>↗</span></button>
+          <button type="submit">Buscar</button>
         </form>
         {searchError && <p className="search-error" id="seat-search-error" role="alert">{searchError}</p>}
         {suggestions && (
@@ -339,7 +329,6 @@ function App() {
         </div>
         <div className="tree-meta">
           <span>CHAVE <b>ID DO ASSENTO</b></span>
-          <span>ALTURA PRETA <b>{state.validation.blackHeight}</b></span>
         </div>
         <TreeDiagram
           tree={state.tree}

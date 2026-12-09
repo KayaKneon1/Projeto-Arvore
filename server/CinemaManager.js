@@ -1,5 +1,5 @@
 import { RedBlackTree } from './RedBlackTree.js'
-import { openDatabase } from './database.js'
+import { openDatabase } from './banco.js'
 
 const ROWS = 'ABCDEFGH'
 const SEATS_PER_ROW = 10
